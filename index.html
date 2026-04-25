@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>精緻五子棋</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #1a1a2e;
+            background-image: 
+                radial-gradient(ellipse at top, #16213e 0%, transparent 50%),
+                radial-gradient(ellipse at bottom, #0f3460 0%, transparent 50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: "Noto Sans TC", sans-serif;
+            color: #eaeaea;
+        }
+
+        h1 {
+            font-family: "Noto Serif TC", serif;
+            font-size: 36px;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(233, 69, 96, 0.3);
+            letter-spacing: 8px;
+        }
+
+        .game-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .current-player {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+        }
+
+        .stone-preview {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+
+        .stone-preview.black {
+            background: radial-gradient(circle at 30% 30%, #4a4a4a, #1a1a1a);
+        }
+
+        .stone-preview.white {
+            background: radial-gradient(circle at 30% 30%, #ffffff, #c0c0c0);
+        }
+
+        .board-container {
+            background: linear-gradient(145deg, #e6d5b8, #deb887);
+            padding: 18px;
+            border-radius: 8px;
+            box-shadow: 
+                0 10px 40px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.3);
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(15, 36px);
+            grid-template-rows: repeat(15, 36px);
+            position: relative;
+            background: rgba(230, 213, 184, 0.3);
+            border-radius: 4px;
+            border: 2px solid #8b7355;
+        }
+
+        .cell {
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            position: relative;
+            z-index: 1;
+            border: 1px solid rgba(80, 50, 30, 0.6);
+            background: rgba(230, 213, 184, 0.1);
+        }
+
+        .cell:hover:not(.occupied) {
+            background: rgba(233, 69, 96, 0.15);
+        }
+
+        .cell.occupied {
+            cursor: default;
+        }
+
+        .cell::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #4a3728;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+        }
+
+        .stone {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            box-shadow: 
+                0 3px 6px rgba(0,0,0,0.4),
+                inset 0 -2px 4px rgba(0,0,0,0.2);
+        }
+
+        .stone.black {
+            background: radial-gradient(circle at 30% 30%, #4a4a4a 0%, #1a1a1a 60%, #000 100%);
+        }
+
+        .stone.white {
+            background: radial-gradient(circle at 30% 30%, #ffffff 0%, #e8e8e8 50%, #c0c0c0 100%);
+        }
+
+        .stone.placed {
+            animation: placeStone 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        /* Particle effect for stone placement */
+        .stone.placed::after {
+            content: '';
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            animation: ripple 0.6s ease-out;
+        }
+        
+        .stone.black.placed::after {
+            background: rgba(233, 69, 96, 0.3);
+        }
+        
+        .stone.white.placed::after {
+            background: rgba(233, 69, 96, 0.2);
+        }
+        
+        @keyframes ripple {
+            0% {
+                transform: translate(-50%, -50%) scale(0.8);
+                opacity: 0.4;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(2);
+                opacity: 0;
+            }
+        }
+        
+        /* Winning stones flash animation */
+        .winning-stone {
+            animation: winFlash 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes winFlash {
+            0%, 100% {
+                box-shadow: 
+                    0 3px 6px rgba(0,0,0,0.4),
+                    inset 0 -2px 4px rgba(0,0,0,0.2),
+                    0 0 0 2px rgba(233, 69, 96, 0.3);
+            }
+            50% {
+                box-shadow: 
+                    0 3px 6px rgba(0,0,0,0.4),
+                    inset 0 -2px 4px rgba(0,0,0,0.2),
+                    0 0 0 8px rgba(233, 69, 96, 0.6),
+                    0 0 12px rgba(233, 69, 96, 0.4);
+            }
+        }
+
+        @keyframes placeStone {
+            0% { transform: translate(-50%, -50%) scale(0); }
+            70% { transform: translate(-50%, -50%) scale(1.1); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .last-move {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(233, 69, 96, 0.8);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+        }
+
+        .star-point {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4a3728;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+        }
+
+        .controls {
+            margin-top: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(145deg, #1a4a7a, #0f3460);
+            color: #eaeaea;
+            border: none;
+            padding: 12px 32px;
+            font-size: 16px;
+            font-family: "Noto Sans TC", sans-serif;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+            filter: brightness(1.1);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .winner-display {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(26, 26, 46, 0.95);
+            padding: 40px 60px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            z-index: 100;
+            border: 2px solid #e94560;
+        }
+
+        .winner-display.show {
+            display: block;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        .winner-display h2 {
+            font-family: "Noto Serif TC", serif;
+            font-size: 32px;
+            color: #e94560;
+            margin-bottom: 10px;
+            animation: glow 1.5s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 10px rgba(233, 69, 96, 0.5); }
+            50% { text-shadow: 0 0 20px rgba(233, 69, 96, 0.8), 0 0 30px rgba(233, 69, 96, 0.4); }
+        }
+
+        .winner-stone {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin: 20px auto;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+        }
+
+        .winner-stone.black {
+            background: radial-gradient(circle at 30% 30%, #4a4a4a, #1a1a1a);
+        }
+
+        .winner-stone.white {
+            background: radial-gradient(circle at 30% 30%, #ffffff, #c0c0c0);
+        }
+
+        .record-panel {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(26, 26, 46, 0.98);
+            padding: 30px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+            z-index: 100;
+            border: 2px solid #e94560;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+
+        .record-panel.show {
+            display: block;
+            animation: popIn 0.3s ease-out;
+        }
+
+        .record-panel h3 {
+            font-family: "Noto Serif TC", serif;
+            font-size: 24px;
+            color: #e94560;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .record-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-label {
+            display: block;
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #e94560;
+        }
+
+        .record-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .record-item {
+            padding: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .record-item:last-child {
+            border-bottom: none;
+        }
+
+        .record-time {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .record-result {
+            font-size: 14px;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .record-result.win {
+            background: rgba(233, 69, 96, 0.3);
+            color: #e94560;
+        }
+
+        .record-result.loss {
+            background: rgba(100, 100, 100, 0.3);
+            color: #aaa;
+        }
+
+        .record-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .record-close:hover {
+            color: #e94560;
+        }
+
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 28px;
+                letter-spacing: 4px;
+            }
+
+            .board::before {
+                background: 
+                    repeating-linear-gradient(
+                        0deg,
+                        transparent 13px,
+                        rgba(60, 40, 20, 0.5) 13px,
+                        rgba(60, 40, 20, 0.5) 14px
+                    ),
+                    repeating-linear-gradient(
+                        90deg,
+                        transparent 13px,
+                        rgba(60, 40, 20, 0.5) 13px,
+                        rgba(60, 40, 20, 0.5) 14px
+                    );
+            }
+
+            .board {
+                grid-template-columns: repeat(15, 28px);
+                grid-template-rows: repeat(15, 28px);
+            }
+                        #4a3728 28px
+                    );
+                background-size: 28px 28px;
+            }
+
+            .cell {
+                width: 28px;
+                height: 28px;
+                border: 1px solid rgba(80, 50, 30, 0.6);
+            }
+
+            .stone {
+                width: 24px;
+                height: 24px;
+            }
+
+            .board-container {
+                padding: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>五子棋</h1>
+    
+    <div class="game-info">
+        <div class="current-player">
+            <span>目前回合：</span>
+            <div class="stone-preview black" id="playerPreview"></div>
+            <span id="playerText">黑方</span>
+        </div>
+    </div>
+
+    <div class="board-container">
+        <div class="board" id="board"></div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="aiBtn" onclick="toggleAI()">對戰 AI</button>
+        <button class="btn" onclick="newGame()" style="margin-left: 10px;">新遊戲</button>
+        <button class="btn" onclick="showRecord()" style="margin-left: 10px; background: linear-gradient(145deg, #4a3a1a, #2a2000);">對戰紀錄</button>
+        <button class="btn" onclick="clearRecord()" style="margin-left: 10px; background: linear-gradient(145deg, #4a4a4a, #2a2a2a);">清除紀錄</button>
+    </div>
+
+    <div class="record-panel" id="recordPanel">
+        <h3>對戰紀錄</h3>
+        <div class="record-stats">
+            <div class="stat"><span class="stat-label">黑方</span><span class="stat-value" id="blackWins">0</span></div>
+            <div class="stat"><span class="stat-label">白方</span><span class="stat-value" id="whiteWins">0</span></div>
+            <div class="stat"><span class="stat-label">對局數</span><span class="stat-value" id="totalGames">0</span></div>
+        </div>
+        <div class="record-list" id="recordList"></div>
+    </div>
+
+    <div class="winner-display" id="winnerDisplay">
+        <h2>遊戲結束</h2>
+        <div class="winner-stone" id="winnerStone"></div>
+        <p id="winnerText" style="font-size: 20px; margin-top: 10px;"></p>
+        <button class="btn" style="margin-top: 20px;" onclick="newGame()">再來一局</button>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 15;
+        const STAR_POINTS = [
+            [3, 3], [3, 11], [11, 3], [11, 11], [7, 7]
+        ];
+        
+        const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+        
+        let board = [];
+        let currentPlayer = 'black';
+        let gameOver = false;
+        let lastMove = null;
+        let aiEnabled = false;
+        let aiColor = 'white';
+        let record = JSON.parse(localStorage.getItem('gomokuRecord')) || { blackWins: 0, whiteWins: 0, games: [] };
+
+        function updateRecordDisplay() {
+            document.getElementById('blackWins').textContent = record.blackWins;
+            document.getElementById('whiteWins').textContent = record.whiteWins;
+            document.getElementById('totalGames').textContent = record.games.length;
+            
+            const list = document.getElementById('recordList');
+            list.innerHTML = '';
+            record.games.slice().reverse().forEach((game, idx) => {
+                const item = document.createElement('div');
+                item.className = 'record-item';
+                const isWin = (game.winner === 'black' && !aiEnabled) || (game.winner === 'white' && aiEnabled);
+                item.innerHTML = `
+                    <span class="record-time">${game.time}</span>
+                    <span class="record-result ${isWin ? 'win' : 'loss'}">${game.winner === 'black' ? '黑方' : '白方'}獲勝${aiEnabled ? (isWin ? ' (獲勝)' : ' (敗北)') : ''}</span>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function saveRecord() {
+            const now = new Date();
+            const time = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+            if (currentPlayer === 'black') record.blackWins++;
+            else record.whiteWins++;
+            record.games.push({ winner: currentPlayer, time, vsAI: aiEnabled });
+            localStorage.setItem('gomokuRecord', JSON.stringify(record));
+            updateRecordDisplay();
+        }
+
+        function showRecord() {
+            updateRecordDisplay();
+            document.getElementById('recordPanel').classList.add('show');
+        }
+
+        function hideRecord() {
+            document.getElementById('recordPanel').classList.remove('show');
+        }
+
+        function clearRecord() {
+            if (confirm('確定清除所有對戰紀錄？')) {
+                record = { blackWins: 0, whiteWins: 0, games: [] };
+                localStorage.setItem('gomokuRecord', JSON.stringify(record));
+                updateRecordDisplay();
+            }
+        }
+
+        function initBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
+            
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    cell.addEventListener('click', () => placeStone(row, col));
+                    
+                    if (STAR_POINTS.some(([r, c]) => r === row && c === col)) {
+                        const star = document.createElement('div');
+                        star.className = 'star-point';
+                        cell.appendChild(star);
+                    }
+                    
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function placeStone(row, col) {
+            if (gameOver || board[row][col] !== null) return;
+            
+            board[row][col] = currentPlayer;
+            
+            const cell = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+            cell.classList.add('occupied');
+            
+            const stone = document.createElement('div');
+            stone.className = `stone ${currentPlayer} placed`;
+            cell.appendChild(stone);
+            
+            if (lastMove) {
+                const lastCell = document.querySelector(`.cell[data-row="${lastMove.row}"][data-col="${lastMove.col}"]`);
+                const lastMarker = lastCell.querySelector('.last-move');
+                if (lastMarker) lastMarker.remove();
+            }
+            
+            const marker = document.createElement('div');
+            marker.className = 'last-move';
+            cell.appendChild(marker);
+            
+            lastMove = { row, col };
+            
+            const winPositions = checkWin(row, col);
+            if (winPositions) {
+                gameOver = true;
+                showWinner(winPositions);
+                return;
+            }
+            
+            currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+            updatePlayerDisplay();
+
+            if (aiEnabled && currentPlayer === aiColor && !gameOver) {
+                setTimeout(aiMove, 300);
+            }
+        }
+
+        function checkWin(row, col) {
+            const directions = [
+                [[0, 1], [0, -1]],
+                [[1, 0], [-1, 0]],
+                [[1, 1], [-1, -1]],
+                [[1, -1], [-1, 1]]
+            ];
+            
+            for (const [dir1, dir2] of directions) {
+                let count = 1;
+                const positions = [[row, col]]; // Store winning positions
+                
+                for (const [dr, dc] of [dir1, dir2]) {
+                    let r = row + dr;
+                    let c = col + dc;
+                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === currentPlayer) {
+                        count++;
+                        positions.push([r, c]);
+                        r += dr;
+                        c += dc;
+                    }
+                }
+                
+                if (count >= 5) return positions; // Return winning positions
+            }
+            
+            return null; // No win
+        }
+
+        function showWinner(winPositions = null) {
+            const display = document.getElementById('winnerDisplay');
+            const stone = document.getElementById('winnerStone');
+            const text = document.getElementById('winnerText');
+            
+            stone.className = `winner-stone ${currentPlayer}`;
+            text.textContent = currentPlayer === 'black' ? '黑方獲勝！' : '白方獲勝！';
+            
+            // Apply winning animation to winning stones
+            if (winPositions) {
+                winPositions.forEach(([row, col]) => {
+                    const cell = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+                    const existingStone = cell.querySelector('.stone');
+                    if (existingStone) {
+                        existingStone.classList.add('winning-stone');
+                    }
+                });
+            }
+            
+            display.classList.add('show');
+            saveRecord();
+        }
+
+        function updatePlayerDisplay() {
+            const preview = document.getElementById('playerPreview');
+            const text = document.getElementById('playerText');
+            
+            preview.className = `stone-preview ${currentPlayer}`;
+            text.textContent = currentPlayer === 'black' ? '黑方' : '白方';
+        }
+
+        function newGame() {
+            document.getElementById('winnerDisplay').classList.remove('show');
+            currentPlayer = 'black';
+            gameOver = false;
+            lastMove = null;
+            const btn = document.getElementById('aiBtn');
+            btn.textContent = '對戰 AI';
+            btn.style.background = 'linear-gradient(145deg, #1a4a7a, #0f3460)';
+            updatePlayerDisplay();
+            initBoard();
+        }
+
+        function toggleAI() {
+            aiEnabled = !aiEnabled;
+            const btn = document.getElementById('aiBtn');
+            if (aiEnabled) {
+                aiColor = 'white';
+                btn.textContent = '對戰 AI (白方)';
+                btn.style.background = 'linear-gradient(145deg, #7a1a4a, #600f30)';
+                if (currentPlayer === 'white' && !gameOver) {
+                    setTimeout(aiMove, 500);
+                }
+            } else {
+                btn.textContent = '對戰 AI';
+                btn.style.background = 'linear-gradient(145deg, #1a4a7a, #0f3460)';
+            }
+        }
+
+        function aiMove() {
+            if (gameOver || currentPlayer !== aiColor) return;
+
+            let bestScore = -Infinity;
+            let bestMove = null;
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] === null) {
+                        const score = evaluateMove(r, c, aiColor);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = { row: r, col: c };
+                        }
+                    }
+                }
+            }
+
+            if (bestMove) {
+                placeStone(bestMove.row, bestMove.col);
+            }
+        }
+
+        function evaluateMove(row, col, color) {
+            const opponent = color === 'black' ? 'white' : 'black';
+            let score = 0;
+
+        const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+        function aiMove() {
+            if (gameOver || currentPlayer !== aiColor) return;
+
+            let bestScore = -Infinity;
+            let bestMove = null;
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] === null && hasNeighbor(r, c)) {
+                        const score = evaluateMove(r, c, aiColor);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = { row: r, col: c };
+                        }
+                    }
+                }
+            }
+
+            if (bestMove) {
+                placeStone(bestMove.row, bestMove.col);
+            }
+        }
+
+        function hasNeighbor(row, col) {
+            for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const r = row + dr, c = col + dc;
+                    if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] !== null) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function analyzeLine(row, col, dr, dc, color) {
+            let count = 0;
+            let openEnds = 0;
+            let blocked = 0;
+
+            for (let d of [-1, 1]) {
+                let r = row + dr * d;
+                let c = col + dc * d;
+                let chain = 0;
+                while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === color) {
+                    chain++;
+                    r += dr;
+                    c += dc;
+                }
+                count += chain;
+                if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                    if (board[r][c] === null) openEnds++;
+                    else blocked++;
+                } else {
+                    blocked++;
+                }
+            }
+
+            return { count, openEnds, blocked };
+        }
+
+        function evaluateMove(row, col, color) {
+            const opponent = color === 'black' ? 'white' : 'black';
+            let attackScore = 0;
+            let defenseScore = 0;
+
+            for (const [dr, dc] of directions) {
+                const attack = analyzeLine(row, col, dr, dc, color);
+                const defense = analyzeLine(row, col, dr, dc, opponent);
+
+                if (attack.openEnds === 0) continue;
+
+                if (attack.count >= 4) attackScore += 100000;
+                else if (attack.count === 3) {
+                    if (attack.openEnds === 2) attackScore += 10000;
+                    else attackScore += 1000;
+                }
+                else if (attack.count === 2) {
+                    if (attack.openEnds === 2) attackScore += 500;
+                    else attackScore += 50;
+                }
+                else if (attack.count === 1 && attack.openEnds === 2) attackScore += 20;
+
+                if (defense.count >= 4) defenseScore += 100000;
+                else if (defense.count === 3) {
+                    if (defense.openEnds === 2) defenseScore += 10000;
+                    else defenseScore += 1000;
+                }
+                else if (defense.count === 2) {
+                    if (defense.openEnds === 2) defenseScore += 500;
+                    else defenseScore += 50;
+                }
+            }
+
+            const centerDist = Math.abs(row - 7) + Math.abs(col - 7);
+            const positionScore = (14 - centerDist) * 3;
+
+            return Math.max(attackScore, defenseScore) * 0.6 + Math.min(attackScore, defenseScore) * 0.4 + positionScore;
+        }
+                }
+
+                if (opponentCount === 0) {
+                    if (aiCount >= 4) score += 100000;
+                    else if (aiCount === 3) score += 1000;
+                    else if (aiCount === 2) score += 100;
+                    else if (aiCount === 1) score += 10;
+                    if (openEnds === 2) score *= 1.5;
+                }
+            }
+
+            const centerDist = Math.abs(row - 7) + Math.abs(col - 7);
+            score += (14 - centerDist) * 2;
+
+            if (board[row][col] !== null) return -Infinity;
+
+            return score;
+        }
+
+        initBoard();
+        updatePlayerDisplay();
+        updateRecordDisplay();
+    </script>
+</body>
+</html>
